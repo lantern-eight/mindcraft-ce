@@ -58,6 +58,7 @@ import { isCanopy, isNaturalTerrain, isTrunk } from '../library/natural_blocks.j
 import { editionOf } from '../edition/index.js';
 import { GOTO } from '../body/points.js';
 import { LEGS, fairLegsOf } from './points.js';
+import { createSlowDigs } from './slow_digs.js';
 import { broughtDown, cellsUnder } from '../library/icicle_falls.js';
 
 const VIEW = Symbol('believedView'); // on a Movements object: a copy of it that reads the believed world
@@ -2029,21 +2030,19 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
     // remembers walking (`movements.knownWay`, memory/navigator.js) pays nothing for one: it leads through, and whether
     // the way is one to follow was settled before (`shunnedAt`). The seconds a block takes by hand don't count, once it is
     // dug: three of them make a step up, so a bot that digs its stair so gets four blocks nearer in some two minutes.
-    const SLOW_DIG_MS = 2000;
     const DEAD_END_MS = 60_000, DEAD_END_RADIUS = 6, DEAD_END_FOR = 180_000, DEAD_END_PRICE = 20, NEARER = 4;
     let deadWatch = null;           // the goal watched, since when, how far off it was then, and the nearest since
     const deadEnds = [];            // { x, y, z, until }
-    let digUnderWay = null;         // the block being dug now, and since when
-    const slowDigSoFar = () => (digUnderWay && clock() - digUnderWay.at >= SLOW_DIG_MS ? clock() - digUnderWay.at : 0);
+    const slowDigs = createSlowDigs(bot, clock);
     const onDug = () => {
-        if (deadWatch) deadWatch.at += slowDigSoFar();
-        digUnderWay = null;
+        const took = slowDigs.dug();
+        if (deadWatch) deadWatch.at += took;
     };
     bot.on('diggingCompleted', onDug);
     // Watches the bot's going: true when it has just found a dead end.
     function watchForDeadEnd() {
-        const here = bot.entity?.position, goal = bot.pathfinder?.goal, digs = bot.targetDigBlock ?? null;
-        if (digs !== (digUnderWay?.block ?? null)) digUnderWay = digs && { block: digs, at: clock() };
+        const here = bot.entity?.position, goal = bot.pathfinder?.goal;
+        slowDigs.look();
         if (!here || !goal || goal.entity || typeof goal.x !== 'number' || typeof goal.z !== 'number') return false;
         const gy = typeof goal.y === 'number' ? goal.y : null;
         const flat = Math.hypot(goal.x - here.x, goal.z - here.z), rise = gy === null ? 0 : Math.abs(gy - here.y);
@@ -2055,7 +2054,7 @@ export function installFairLegs(bot, { getPerception, getEntities = () => getPer
             return false;
         }
         if (left < deadWatch.best) Object.assign(deadWatch, { best: left, x: here.x, y: here.y, z: here.z });
-        if (t - deadWatch.at - slowDigSoFar() < DEAD_END_MS) return false;
+        if (t - deadWatch.at - slowDigs.soFar() < DEAD_END_MS) return false;
         if (deadEnds.length >= 32) deadEnds.shift();
         deadEnds.push({ x: Math.floor(deadWatch.x), y: Math.floor(deadWatch.y), z: Math.floor(deadWatch.z), until: t + DEAD_END_FOR });
         deadWatch = null;

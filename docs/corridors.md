@@ -174,8 +174,8 @@ A leg that brought the bot no nearer, by the plan's own reckoning, marks the map
 | The way led underground | The tile it turned back in, from every side |
 
 A leg is stopped when it has stopped getting on: for 40 seconds the bot has come no nearer the tile it is
-steered at and has climbed no higher, as when it paces the foot of a face. No leg goes on for more than 2
-minutes.
+steered at and has climbed no higher, as when it paces the foot of a face. The seconds a block takes to dig by hand don't
+count toward that, nor toward the 15 in a hollow. No leg goes on for more than 2 minutes.
 
 ### Down in a Hollow
 
@@ -198,8 +198,10 @@ after another. Instead it climbs out, before anything else:
   (or five, where it knows no farther), and looks from each. None lies more than three blocks under the floor the climb
   began on: a cave that goes on down would lead it from ledge to ledge away from the daylight. Only then does it dig rock by hand, minutes of work ([stuck-recovery.md](stuck-recovery.md)),
   steered up and not toward the goal.
-- **For as long as it gets on:** higher than it has been, or another block dug, every 30 seconds, for five minutes
-  at most. The unstuck reflex stands aside while it climbs, as it does for the stuck ladder's rungs: the bot has
+- **For as long as it gets on:** each walk of the climb is given 30 seconds to get higher than it has been or to dig another
+  block. One that doesn't is stopped, and the next begins: in a large cave the search for a way up on foot may take all of
+  them, and the bot still has its stair to dig. The looks round end after two and a half minutes, and the climb after five.
+  The unstuck reflex stands aside while it climbs, as it does for the stuck ladder's rungs: the bot has
   stood at the bottom a while by then, and the reflex would take it for stuck.
 - **Until it is out.** As high as it came down from, but still in under the ground, is in the hollow's cave and not out. The hollow is the trip's to remember, not the leg's, also when a reflex interrupts the walk down
   there. No leg sets out from the bottom: one that did would take the bottom for where it began, and the bot would

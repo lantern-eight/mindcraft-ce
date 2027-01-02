@@ -451,6 +451,7 @@ player's legs do.
 | `fair_legs.js` | What the pathfinder is told while it plans a route, the prices on its steps, and the watch on the way ahead |
 | `stretches.js` | A long walk made a stretch at a time, when corridors are off |
 | `points.js` | The slot the bot's legs are asked at (`LEGS`, through `fairLegsOf`), by the skills and the other modules |
+| `slow_digs.js` | The time a bot spends on blocks that take it seconds each, which whoever waits for it to get on leaves out |
 | `long_walk.js` | What every way of making a long walk shares: which goals lie deep in the ground, the way back out to daylight, and why each long walk ended |
 
 **How it hooks in.** Every route search, by every skill and plugin, asks the pathfinder's `Movements` class what is

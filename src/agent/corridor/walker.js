@@ -40,6 +40,7 @@
 // of its own in skills.js. A leg is itself a goToGoal: a mark on the bot stops it from starting another.
 import { fairLegsOf } from '../legs/points.js';
 import { onLongWalk, setOnLongWalk, placeOf, deepGoal, wayBack, lastOpen, backToDaylight, daylightWatch, stopWalk, noteEnd } from '../legs/long_walk.js';
+import { createSlowDigs } from '../legs/slow_digs.js';
 import { createTileMap, tileOf, tileKey, neighborsOf, TILE } from './tiles.js';
 import { planField } from './field.js';
 import { GoalRegion, HOLLOW } from './leg_goal.js';
@@ -58,8 +59,8 @@ const GOT_ON = 2;            // blocks nearer its aim, or higher than it had bee
 const LEG_STILL_MS = 40_000; // a leg that hasn't got on in this long is stopped
 const LEG_MOST_MS = 120_000; // and no leg goes on longer than this
 const LEG_HOLLOW_MS = 15_000; // a leg down in a hollow that hasn't got on in this long is stopped
-const BACK_MOST_MS = 30_000; // how long the climb out of a hollow may go on without getting higher or digging a block
-const OUT_MOST_MS = 300_000; // and how long it may take in all
+const BACK_MOST_MS = 30_000; // how long a walk of the climb out of a hollow may go on without getting higher or digging a block
+const OUT_MOST_MS = 300_000; // and how long the climb may take in all, half of it for looking round before it digs
 const LOOKOUTS = 6;          // spots a climb out looks up from before it digs rock by hand
 const LOOKOUTS_APART = 10;   // and how far apart they are, across
 const OUT_TRIES = 3;         // climbs out of one hollow before the walk goes on from the bottom of it
@@ -171,6 +172,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     state.handBack = null;
 
     let walked = 0, fails = 0, why = null, legOn = null, glanced = 0, look = true, inHollow = false, climb = null;
+    const slowDigs = createSlowDigs(bot, () => Date.now());
     // The bot is looked at as it goes: its crossings from tile to tile are noted, the land it sees far off is
     // taken in, a spot in the open joins its trail, a leg that has run underground too long is stopped when
     // there is a spot to go back to, and so is one that has stopped getting on or gone on too long, and a
@@ -180,11 +182,14 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
         also: () => {
             noteStep(bot, state);
             const now = Date.now(), here = bot.entity.position;
-            // A climb out of a hollow gets on while it goes higher than it has been, or digs its way (dugOn).
+            slowDigs.look();
+            // A climb out of a hollow gets on while it goes higher than it has been, or digs its way (onDug). One walk of it
+            // that doesn't is stopped, and the climb goes on with the next; out of time in all, it is over.
             if (climb && here.y >= climb.highest + 1) Object.assign(climb, { highest: here.y, until: now + backMs });
             if (climb && now >= Math.min(climb.until, climb.end)) {
                 const { goal } = climb;
-                climb = null;
+                climb.until = Infinity;
+                if (now >= climb.end) climb = null;
                 stopWalk(bot, goal);
             }
             // Where the climb takes the bot down there is the hollow as well: a way it walked to a wall and no further
@@ -209,8 +214,9 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
                 legOn.markAt = now;
             }
             // A hollow is given as long from when the bot went down into it as from when it last got on.
-            const hollow = down && now - Math.max(legOn.markAt, legOn.downSince) >= hollowMs;
-            if (hollow || now - legOn.markAt >= stillMs || now - legOn.began >= mostMs) {
+            // The seconds a block takes by hand don't count against either.
+            const still = now - slowDigs.soFar(), hollow = down && still - Math.max(legOn.markAt, legOn.downSince) >= hollowMs;
+            if (hollow || still - legOn.markAt >= stillMs || now - legOn.began >= mostMs) {
                 const { goal } = legOn;
                 inHollow = hollow;
                 legOn = null;
@@ -218,7 +224,13 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             }
         },
     });
-    const dugOn = () => { if (climb) climb.until = Date.now() + backMs; };
+    const onDug = () => {
+        const took = slowDigs.dug();
+        if (climb) climb.until = Date.now() + backMs;
+        if (legOn) legOn.markAt += took;
+        if (legOn?.downSince) legOn.downSince += took;
+    };
+    bot.on?.('diggingCompleted', onDug);
     // The hollow the bot is down in, for as long as it is well under where it came down from. It is the trip's, not
     // the leg's: a leg that sets out from the bottom would take the bottom for where it began, and the bot would
     // walk its rounds down there. As high as that but still in under the ground, the bot is in the hollow's cave, away
@@ -238,7 +250,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
     /** One walk of a climb out, unless the climb has been stopped. Whether the bot got where it was sent. */
     const climbTo = async goal => {
         if (!climb) return false;
-        climb.goal = goal;
+        Object.assign(climb, { goal, highest: bot.entity.position.y, until: Date.now() + backMs });
         try {
             await walk(bot, goal);
             return true;
@@ -257,7 +269,6 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
         log(bot, 'This way leads down into a hollow with no way on. Going back up to find another.');
         const now = Date.now();
         climb = { highest: bot.entity.position.y, until: now + backMs, end: now + OUT_MOST_MS, goal: null };
-        bot.on?.('diggingCompleted', dugOn);
         // The climb is the walk's own way out of being stuck, and the bot has stood at the bottom a while by then:
         // the unstuck reflex, which steps a bot off after 20 s still, would stop it.
         const release = holdStuck?.(bot) ?? (() => {});
@@ -268,7 +279,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
             // does it dig its way.
             const looked = [], floor = bot.entity.position.y;
             const lookout = apart => new GoalLookout(looked, apart, floor);
-            while (lookUp && climb && looked.length < LOOKOUTS) {
+            while (lookUp && climb && looked.length < LOOKOUTS && Date.now() < climb.end - OUT_MOST_MS / 2) {
                 climb.until = Date.now() + backMs;
                 looked.push(bot.entity.position.clone());
                 await lookUp(bot);
@@ -284,7 +295,6 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
         } finally {
             release();
             climb = null;
-            bot.off?.('diggingCompleted', dugOn);
             if (!downIn()) {
                 for (const spot of hollow.low) legs.shun?.(spot.x, spot.y, spot.z);
                 trip.outOf.push(hollow.rim);
@@ -474,6 +484,7 @@ export async function walkCorridor(bot, goal, log = () => {}, { walk = null, bet
         return walked;
     } finally {
         watch.stop();
+        bot.off?.('diggingCompleted', onDug);
         setOnLongWalk(bot, false);
     }
 }

@@ -187,7 +187,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/stuck-recovery.md](docs/stuck-recovery.md#digging-rock-by-hand)).
 - **Digging a stair by hand is no dead end.** A walk that gets no nearer for a minute leaves that spot for another way. Three blocks of stone
   by hand, one step up, take over twenty seconds, so a bot with no pickaxe left its own half-dug stair every other minute and began another
-  beside it. The seconds such a block takes don't count toward the minute any more ([docs/route-planning.md](docs/route-planning.md)).
+  beside it. The seconds such a block takes don't count toward the minute any more, nor toward the time a part of a long walk has ([docs/route-planning.md](docs/route-planning.md)).
 - **A bot near the top of its stair doesn't go back down it to look for a way through the hill.** Where the first daylight fell in, through a
   hole or the water of a pond, all the land it hadn't seen counted as open ground again, the inside of the hill under it too. A bot digging by
   hand walked down the whole stair for that, found rock, and climbed back, over and over. What lies well under where it was last deep in the rock
@@ -391,7 +391,8 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A bot down in a hollow doesn't go farther down to look for a way up.** With none in sight it walks to other spots and looks up from
   there, and the nearest was often down the next drop: bots went from a cave's mouth to fifty blocks under it that way, and stayed.
 - **A climb out of a hollow goes on until the bot is in the open.** As high as it had come down from, but still inside the hill, it
-  counted as out, and then walked back to the daylight by the way it knew: down through the whole cave.
+  counted as out, and then walked back to the daylight by the way it knew: down through the whole cave. And in a large cave, where a look
+  for a way up on foot takes all the time it is given, the bot still digs its way out after that.
 - **A bot that had trouble on its way up goes home down the same stair.** Where it had got no nearer its goal for a minute, its routes
   keep off for three minutes. That held for the way it had walked there itself too, so right after a hard climb out of a cave it took its own
   stair for blocked and dug a new shaft beside it, 300 blocks. Following a way it knows now pays nothing for such a place
