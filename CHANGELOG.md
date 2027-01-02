@@ -406,6 +406,9 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
 - **A block asked for facing a way gets placed when the bot slides out of its spot.** A barrel that is to face up on Bedrock Edition is
   placed from on top of the block beside it, and now and then the bot slid off there as it stopped and gave up. It now walks back, three
   times at most.
+- **A computer that drops off in the middle of a fleet round fails nothing.** Shut down, asleep or off the network, it left every run it
+  had counted as failed. They go back in the queue for the others now, as does a run that somebody ends there, and the unit tests begin
+  anew on another one. A run that is lost three times does count as failed.
 
 ## [3.19.0] - 2026-12-31
 

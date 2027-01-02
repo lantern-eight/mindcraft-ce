@@ -407,12 +407,25 @@ export function readUnit(code, out) {
     return { passed: code === 0 && fail === '0', counts: pass === undefined ? '' : `${pass} passed, ${fail} failed`, failed: [...new Set(failed)] };
 }
 
-// What ssh says when it never got through to a machine.
-const NOT_REACHED = /^ssh: (?:connect to host|Could not resolve hostname)|kex_exchange_identification|banner exchange/m;
+/** What a run's script says first on its machine, once it has its slot. */
+export const RUN_BEGINS = '[fleet] the run begins';
+/** What it says last, with its exit code after it. */
+export const RUN_OVER = '[fleet] the run is over: ';
+/** What it says of a run that it ended itself. */
+export const PAST_LIMIT = '[fleet] ended: past its time limit';
+const ENDED_THERE = [129, 137, 143]; // the exit codes of a hang-up, a kill -9 and a kill
+
+/** The exit code a run's script gave, by what came back from its machine. Null when it never came to its end. */
+export function exitOf(out) {
+    const said = out.split('\n').find(line => line.startsWith(RUN_OVER));
+    return said ? Number(said.slice(RUN_OVER.length)) : null;
+}
+
+/** Whether a run never began: its machine couldn't be reached. */
+export const neverBegan = out => !out.includes(RUN_BEGINS);
 
 /**
- * Whether a run never began because its machine couldn't be reached, so that it can go to another. ssh ends with 255
- * then, and mostly says why; when it doesn't, only a run that ended within its first minute is taken for one.
- * @param {{code: number|null, out: string, ms: number}} run - how it ended, what came back, and how long it took
+ * Whether a run was lost with its machine, and so says nothing of what it was to test: the connection dropped or its
+ * shell went before it was over, as when the computer is shut down, or somebody ended it there.
  */
-export const neverBegan = ({ code, out, ms }) => code === 255 && !/^exit \d/m.test(out) && (NOT_REACHED.test(out) || ms < 60000);
+export const wasLost = out => exitOf(out) === null || (ENDED_THERE.includes(exitOf(out)) && !out.includes(PAST_LIMIT));
