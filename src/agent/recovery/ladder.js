@@ -44,12 +44,12 @@ export const RUNGS = { stuck: ['look', 'backOut', 'dig'], shutIn: ['digOut', 'dr
 // and then those of others that hold it in.
 const DIGS = { dig: 1, digOut: 2, breakOut: 3 };
 const DROPS = new Set(['drop', 'dropFar']);
-// How a walk that digs by hand ends with nothing wrong: it takes itself off ore, which it took for stone until it saw it, or a
-// search is out of time, as most are deep in rock, before the bot has dug two blocks nearer. The way it had is then planned
-// again from where it has got to. Given up, the trip went on in hops at whatever height the bot was at: a tunnel (library/skills.js).
-// A walk that somebody stopped (PathStopped) is none of these: it is over.
-const DIGS_ON = new Set(['CannotHarvest', 'Timeout']);
-export const DIGS_ON_MOST = 8;      // such ends in a row, with the bot no nearer and no higher, before the walk is given up
+// How a walk ends with nothing wrong but its route (goesOn, below). It takes itself off a block its tools would waste, which it
+// took for stone or for open until it saw it: ore, or a cobweb. And on one that digs by hand a search is out of time, as most are
+// deep in rock, before the bot has dug two blocks nearer. The way is then planned again from where it has got to. Given up, the
+// trip went on in hops at whatever height the bot was at: a tunnel (library/skills.js). A walk that somebody stopped (PathStopped)
+// is none of these: it is over.
+export const GOES_ON_MOST = 8;      // such ends in a row, with the bot no nearer and no higher, before the walk is given up
 
 const near = (a, b, within) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) <= within;
 const spotOf = p => ({ x: p.x, y: p.y, z: p.z });
@@ -177,8 +177,8 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
 
     /**
      * One try at the walk. Resolves to null when the bot arrived, or to why it didn't: 'stuck' or 'shutIn', 'byHand' for one
-     * that has just begun to dig rock by hand, or 'digsOn' for one that does and only came to an end in its digging
-     * (DIGS_ON), with the pathfinder's `error`. `hand.begins` is set to what ends the try for the first of these.
+     * that has just begun to dig rock by hand, or 'goesOn' for one with nothing wrong but its route, with the `error` it
+     * ended with. `hand.begins` is set to what ends the try for the first of these.
      */
     async function attempt(bot, go, hand) {
         let first = null, count = 0, stuckAt = null, live = true, dug = false, begun = false;
@@ -208,7 +208,7 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
             if (stuckAt) return { why: 'stuck' };
             if (begun) return { why: 'byHand' };
             if (error?.name === 'NoPath') return { why: 'shutIn' };
-            if (dug && DIGS_ON.has(error?.name) && handDig.isByHand(bot)) return { why: 'digsOn', error };
+            if (error?.name === 'CannotHarvest' || (error?.name === 'Timeout' && dug && handDig.isByHand(bot))) return { why: 'goesOn', error };
             throw error;
         } finally {
             live = false;
@@ -248,10 +248,10 @@ export function createLadder({ handDig, lookRound = turnRound, openLid = async (
                 // Arrived: whatever was tried on the way worked, and the place is like any other again.
                 if (!ended) { places.delete(bot); return; }
                 const { why, error } = ended;
-                if (why === 'byHand' || why === 'digsOn') {
+                if (why === 'byHand' || why === 'goesOn') {
                     stays = isOn() ? 0 : stays + 1;
-                    if (stays > DIGS_ON_MOST) throw error ?? new Error(`no nearer after digging by hand at ${cellText(bot.entity.position)}`);
-                    if (!await makeOne() && !said) {
+                    if (stays > GOES_ON_MOST) throw error ?? new Error(`no nearer after digging by hand at ${cellText(bot.entity.position)}`);
+                    if (handDig.isByHand(bot) && !await makeOne() && !said) {
                         said = true;
                         if (!digging) log(bot, `No pickaxe${holds(bot, isPickaxe) ? ' to spare' : ''}: digging rock by hand where no other way is shorter.`);
                     }

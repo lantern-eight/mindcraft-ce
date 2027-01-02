@@ -98,8 +98,9 @@ punches out. The bot does that, and only that:
   what the ladder waits for. The bot digs on by hand where that is shorter than walking round, a block at a time, until it
   has neither rock nor soil over it. What counts as deep in rock is what the legs have as
   [underground](route-planning.md#what-a-route-is-planned-over).
-- **Past ore, and searches out of time.** A walk that digs by hand goes on when it has to take itself off ore it took for stone, or
-  a search runs out of time, as long as it has dug a block since: given up for that, the trip went on in hops at the height
+- **Past ore, and searches out of time.** A walk, by hand or with its tools, is planned again when it has to take itself off a block
+  they would waste: ore it took for stone, or a cobweb. One that digs by hand is when a search runs out of time, too, as long as it
+  has dug a block since. Given up for that, the trip went on in hops at the height
   the bot was at, and tunnelled along under the hill. Eight such ends in a row with the bot no nearer and no higher, and the
   walk is given up after all. A hop itself, which only aims for an x and z, digs nothing by hand from its start.
 - **Not under the open face of a hill.** Under the open face of a hill it doesn't dig by hand: it takes the inside of a hill it hasn't seen for open ground,

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import pf from 'mineflayer-pathfinder';
 import { Vec3 } from 'vec3';
-import { createLadder, STUCK_LIMIT, REMEMBER_MS, SPENT_MS, DIGS_ON_MOST } from '../../src/agent/recovery/ladder.js';
+import { createLadder, STUCK_LIMIT, REMEMBER_MS, SPENT_MS, GOES_ON_MOST } from '../../src/agent/recovery/ladder.js';
 import { createHandDig } from '../../src/agent/recovery/hand_dig.js';
 
 const tick = (ms = 2) => new Promise(resolve => setTimeout(resolve, ms));
@@ -135,6 +135,19 @@ test('deep in rock, a walk by hand that stops at ore or runs out of time to plan
     await assert.rejects(ladder.walk(bot, other.goal, log, other.go), /GoalChanged/, 'nor one that was given another goal');
 });
 
+test('a walk that comes upon a block its tools would waste is planned again, for a while', async () => {
+    // A cobweb in a cave, with a pickaxe in hand. Given up for it, the walk went on in hops at the height the bot was at.
+    const { bot, ladder, log } = standIn();
+    const wastes = async () => { await tick(); throw named('CannotHarvest', 'Cannot break web with current tools'); };
+    const walk = script(bot, wastes, wastes, arrives(bot));
+    await ladder.walk(bot, walk.goal, log, walk.go);
+    assert.equal(walk.calls, 3);
+    assert.deepEqual(bot.output, [], 'nothing is dug by hand for it');
+    let walks = 0;
+    await assert.rejects(ladder.walk(bot, walk.goal, log, () => { walks++; return wastes(); }), /Cannot break web/);
+    assert.equal(walks, GOES_ON_MOST + 1, 'not for ever, where that gets it no nearer');
+});
+
 test('a walk by hand that is told to stop is over, though it digs on', async () => {
     // The bot is hurt, say, and whoever runs the trip stops the walk, once. Gone on with, it dug on hurt.
     const { bot, ladder, handDig, log } = standIn({ isUnderRock: () => true });
@@ -149,15 +162,15 @@ test('a walk by hand is given up once it has dug on for a while and is no nearer
     const ends = digsAndEnds(bot, handDig), goal = new pf.goals.GoalBlock(100, 64, 0);
     let walks = 0;
     await assert.rejects(ladder.walk(bot, goal, log, () => ends(++walks < 50 ? 'Timeout' : 'NeverEnds')(goal)), /Timeout/);
-    assert.equal(walks, DIGS_ON_MOST + 1);
+    assert.equal(walks, GOES_ON_MOST + 1);
 
     // One that goes up a block, or nearer, between two such ends goes on for as long as it does.
     walks = 0;
     await ladder.walk(bot, goal, log, () => {
         bot.entity.position = bot.entity.position.offset(walks % 2, (walks + 1) % 2, 0);
-        return ends(++walks < 4 * DIGS_ON_MOST ? 'CannotHarvest' : null)(goal);
+        return ends(++walks < 4 * GOES_ON_MOST ? 'CannotHarvest' : null)(goal);
     });
-    assert.equal(walks, 4 * DIGS_ON_MOST);
+    assert.equal(walks, 4 * GOES_ON_MOST);
 });
 
 test('a pickaxe is made where the last one breaks on the way, and the walk goes on', async () => {
