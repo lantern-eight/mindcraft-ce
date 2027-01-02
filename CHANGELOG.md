@@ -372,14 +372,18 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   deep water the bot sank out of reach of the block, and the dig was never done, with its air running out. It treads water
   now, with its head out where it can. Under a roof it still digs from the bottom where that is near enough, which is faster. In
   shallow water it stands. And as a dig afloat takes five times as long, a swimmer near a way out swims there sooner than dig into the bank.
+  The dig itself comes from this fork's library `mineflayer-pathfinder`, `v2.4.5-int.14`.
 - **On Bedrock a dig from the water with the head out of it is done when the block is gone.** The bot reckoned it as slow as one
-  under water, and went on for seven seconds after the server had broken a block of dirt.
+  under water, and went on for seven seconds after the server had broken a block of dirt. It comes from this fork's library
+  `mineflayer`, `v4.39.0-int.19`.
 - **On Bedrock the bot is where it takes itself to be.** The server moves a Bedrock player itself, from the keys the bot says it holds,
   and says nothing until the two are half a block apart. The bot reckoned some of its steps otherwise: two keys at once, the end
   of a slide, standing up from a sneak, a sprint from a standstill or along a wall. So at the rim of a cliff it could take itself
-  to stand while it was over the edge, and it fell, or its jump over a gap came down short.
+  to stand while it was over the edge, and it fell, or its jump over a gap came down short. It comes from this fork's libraries:
+  `prismarine-physics`, `v1.11.1-int.7`, with `mineflayer` and `mineflayer-pathfinder` at the tags above.
 - **The bot no longer digs away the block that holds it up at an edge.** With its feet over the edge of a block and a drop beside it,
-  a route down through that block had it dig there, and it fell beside it. It gets to the middle of the block first.
+  a route down through that block had it dig there, and it fell beside it. It gets to the middle of the block first. It comes from
+  this fork's library `mineflayer-pathfinder`, `v2.4.5-int.14`.
 - **The bot holds on at every deadly edge it walks along.** It sneaks where its next step would take it off one. Across the corner of a
   hole, or with its side against a block past the hole, it took that for ground under it and walked in. And on Bedrock it
   reckons with the move that ends a sprint, which goes the way the keys besides forward point. A jump it doesn't make there,
@@ -411,7 +415,7 @@ Version numbers are this fork's own. Each release names the Mindcraft-CE commit 
   ([docs/route-planning.md](docs/route-planning.md)).
 - **A bot below a ledge it has to jump on from climbs it first.** A search that took more than an instant handed over its route with
   the step up left out, as the bot was a little nearer to the one after it. It then kept jumping at the far side of a gap from a block
-  too low, for up to a minute.
+  too low, for up to a minute. It comes from this fork's library `mineflayer-pathfinder`, `v2.4.5-int.14`.
 - **A few blocks in the way home are dug in good time.** What the bot had put down against the water at the top of its stair, or sand that fell
   in, closed the way down. Digging there is dear, and the search for a way past looked over all the open land round about first and ran
   out of time, though it takes no long way round. It now looks no farther than it would go
