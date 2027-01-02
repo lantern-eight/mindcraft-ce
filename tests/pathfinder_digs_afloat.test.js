@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: CC0-1.0
 // A route that digs from the water. The bot treads water while it digs, with its head out where it can reach the block from
 // there. Under a roof, it sinks to the bottom where it can dig from there, five times as fast as afloat, and keeps its depth
-// where it can't.
+// where it can't. In water it can stand in with its head out, it stands.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vec3 } from 'vec3';
@@ -63,6 +63,13 @@ for (const [edition, version, options] of [['Java', VERSION, {}], ['Bedrock', `b
         }
         assert.equal(bot.entity.position.floored().toString(), new Vec3(-3, SURFACE, 2).toString(), 'it is where it was sent');
         assert.equal(bot.controlState.jump, false);
+    });
+
+    test(`on ${edition}, a bot that floats up in water one block deep stands in it to dig`, options, async t => {
+        const bot = swimmer(t, pool({ bottom: SURFACE - 1 }), SURFACE - 0.6);
+        const seen = await digs(bot, new pf.goals.GoalBlock(-3, SURFACE, 2));
+        assert.ok(seen.length > 0, 'it dug from the water');
+        for (const { stands, eyesWet } of seen) assert.deepEqual({ stands, eyesWet }, { stands: true, eyesWet: 0 });
     });
 
     test(`on ${edition}, a bot under a roof over deep water keeps its depth while it digs up through it`, options, async t => {
